@@ -194,18 +194,36 @@ table.tight th, table.tight td { padding: 7px 4px; }
 
 <main>
   <header>
-    <span class="eyebrow">Screenshot → live price → odds math → review</span>
+    <span class="eyebrow">Live price → odds math → bet or skip</span>
     <h1>15-Minute Market Check</h1>
-    <p>Screenshot a Kalshi 15-minute crypto market (or any up/down price market). Claude reads the target, time left and prices, the page checks the live price and works out the real odds after fees, and you get one answer: bet Up, bet Down, or skip.</p>
+    <p>Follow a Kalshi 15-minute crypto market live, or check one from a screenshot. The page tracks the live price and time left, works out the real odds after fees, and gives you one answer: bet Up, bet Down, or skip.</p>
   </header>
 
   <section class="panel" aria-labelledby="up-h">
     <div class="seg" role="radiogroup" aria-label="What are you checking?">
-      <input type="radio" name="mode" id="mode-k" value="kalshi" checked><label for="mode-k">Kalshi 15-min</label>
+      <input type="radio" name="mode" id="mode-l" value="live" checked><label for="mode-l">Live 15-min</label>
+      <input type="radio" name="mode" id="mode-k" value="kalshi"><label for="mode-k">Kalshi screenshot</label>
       <input type="radio" name="mode" id="mode-s" value="stock"><label for="mode-s">Stock chart</label>
     </div>
+    <div class="section" id="live-opts" hidden>
+      <span class="eyebrow" id="asset-l">Coin</span>
+      <div class="seg" role="radiogroup" aria-labelledby="asset-l">
+        <input type="radio" name="asset" id="as-btc" value="BTC" checked><label for="as-btc">BTC</label>
+        <input type="radio" name="asset" id="as-eth" value="ETH"><label for="as-eth">ETH</label>
+        <input type="radio" name="asset" id="as-sol" value="SOL"><label for="as-sol">SOL</label>
+        <input type="radio" name="asset" id="as-xrp" value="XRP"><label for="as-xrp">XRP</label>
+        <input type="radio" name="asset" id="as-doge" value="DOGE"><label for="as-doge">DOGE</label>
+      </div>
+      <div class="ctrls">
+        <label for="live-up">Up price on Kalshi (%)<input type="number" id="live-up" class="numin" min="1" max="99" step="1" inputmode="numeric" placeholder="e.g. 64"></label>
+        <label for="live-down">Down price on Kalshi (%)<input type="number" id="live-down" class="numin" min="1" max="99" step="1" inputmode="numeric" placeholder="e.g. 38"></label>
+        <label for="live-target">Price to beat (optional)<input type="number" id="live-target" class="numin" step="any" inputmode="decimal" placeholder="auto"></label>
+      </div>
+      <p class="muted" style="font-size:0.85rem">The page follows the current 15-minute window and the live price by itself. Type the Up and Down prices you see on Kalshi (use the buy price) to get a bet or skip call, or leave them empty to see the most each side is worth. Price to beat fills in automatically from the price at the start of the window; type Kalshi's if it's different.</p>
+    </div>
+
     <h2 id="up-h">Your screenshot</h2>
-    <label class="drop" for="file">
+    <label class="drop" for="file" id="drop">
       <span class="thumb" id="thumb" aria-hidden="true">
         <svg width="34" height="26" viewBox="0 0 34 26" fill="none"><path d="M2 22 L10 14 L16 18 L24 7 L32 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 25 H32" stroke="currentColor" stroke-width="1.4"/></svg>
       </span>
@@ -241,7 +259,7 @@ table.tight th, table.tight td { padding: 7px 4px; }
       <p class="muted" id="hz-note" style="font-size:0.85rem" hidden>Short forecasts come in 15-minute steps for the next hour. They work best with a 1-, 5- or 15-minute chart screenshot taken while the market is open.</p>
     </div>
 
-    <div class="actions">
+    <div class="actions" id="go-row">
       <button class="primary" id="go" disabled>Check this market</button>
       <button class="ghost" id="stop" hidden>Stop</button>
     </div>
@@ -1004,7 +1022,7 @@ Reply with only this JSON object:
       if (!inst) { m.notes.push(m.cdcErr || "Crypto.com has no price for this coin"); return; }
       try {
         const c = await connPayload("Crypto.com", "get_candlestick", { instrument_name: inst, timeframe: "1m" }, signal);
-        const rows = (Array.isArray(c.data) ? c.data : []).map((x) => ({ t: Date.parse(x.timestamp), close: num(x.close) })).filter((x) => x.close && isFinite(x.t)).sort((a, b) => a.t - b.t);
+        const rows = (Array.isArray(c.data) ? c.data : []).map((x) => ({ t: Date.parse(x.timestamp), open: num(x.open), close: num(x.close) })).filter((x) => x.close && isFinite(x.t)).sort((a, b) => a.t - b.t);
         m.candles = rows;
         if (rows.length >= 21) {
           const rets = rows.slice(1).map((x, i) => Math.log(x.close / rows[i].close));
@@ -1266,11 +1284,13 @@ Reply with only this JSON object:
   let chatSample = null, chatToolsOK = false, chatImagesOK = false, chatCtl = null, chatImg = null, lastStock = null;
   const chatTurns = []; // {role, content}
 
+  function curK() { return mode() === "live" ? (live.data ? liveAsK() : null) : mode() === "kalshi" ? kState : null; }
   function chatContext() {
-    if (mode() === "kalshi" && kState) {
+    const kState = curK();
+    if (kState) {
       const m = computeK(kState), r = kState.read;
       return {
-        view: kState.example ? "Kalshi checker, showing a FICTIONAL example (the user hasn't run a real check yet)" : "Kalshi checker, the user's latest check",
+        view: kState.live ? "Live mode: the page follows the live price and the current 15-minute window itself; Kalshi prices are what the user typed (empty if none)" : kState.example ? "Kalshi checker, showing a FICTIONAL example (the user hasn't run a real check yet)" : "Kalshi checker, the user's latest screenshot check",
         market: { title: r.title, asset: r.asset, target: r.target, odds_pct: { up: r.upPct, down: r.downPct }, buy_price_pct: { up: r.upBuy, down: r.downBuy }, cost_used_pct: { up: r.up, down: r.down } },
         price_now: m.S, price_source: kState.spot ? kState.spot.source : "screenshot", minutes_left: m.minutes != null ? +m.minutes.toFixed(2) : null,
         volatility_annual_pct: Math.round(m.vol * 100), volatility_source: m.volSource,
@@ -1295,7 +1315,8 @@ Reply with only this JSON object:
   function chatTools() {
     if (!chatToolsOK) return undefined;
     const tools = [];
-    if (mode() === "kalshi" && kState) {
+    const kState = curK();
+    if (kState) {
       tools.push({
         name: "what_if",
         description: "Re-run the page's odds math for the current Kalshi market with some numbers changed. Returns the math chance of Up, profit in dollars for each side, whether each side passes the user's rule, and the price at which it becomes a bet. Use for any 'what if' question.",
@@ -1386,19 +1407,150 @@ If the user attaches a screenshot, describe what you see in it and how it relate
   $("#chat-file").addEventListener("change", (e) => { chatImg = (e.target.files && e.target.files[0]) || null; $("#chat-attach-name").textContent = chatImg ? `Attached: ${chatImg.name || "screenshot"}` : ""; });
   document.querySelectorAll("#chat-suggest button").forEach((b) => b.addEventListener("click", () => { $("#chat-in").value = b.textContent; sendChat(); }));
 
+  // =====================================================================
+  // Live mode: follow the current 15-minute window and the live price, no screenshot
+  // =====================================================================
+  const WINDOW_MS = 15 * 60000, LIVE_REFRESH_MS = 20000;
+  const live = { asset: "BTC", data: null, err: "", timer: null, tick: null, fetching: false, windowStart: null, autoTarget: null, autoNote: "", rolled: false };
+  const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  function liveWindow() { const close = Math.ceil((Date.now() + 1) / WINDOW_MS) * WINDOW_MS; return { start: close - WINDOW_MS, close }; }
+  const inputNum = (id) => { const v = num($(id).value); return v == null ? null : v; };
+  const pctIn = (id) => { const v = inputNum(id); return v != null && v >= 1 && v <= 99 ? Math.round(v) : null; };
+
+  function computeAutoTarget() {
+    const w = liveWindow(), d = live.data;
+    live.autoTarget = null; live.autoNote = "";
+    if (!d) return;
+    const c = (d.candles || []).find((x) => x.t === w.start);
+    if (c && (c.open || c.close)) { live.autoTarget = c.open || c.close; live.autoNote = `Price at ${hhmm(w.start)} from Crypto.com (estimate: Kalshi uses its own index, so type its price to beat if it differs).`; }
+    else if (Date.now() - w.start < 120000) { live.autoTarget = d.price; live.autoNote = "Window just started: using the current price until the first candle arrives."; }
+    else live.autoNote = "Couldn't find the window's start price. Type Kalshi's price to beat.";
+  }
+
+  // The live state shaped like a screenshot check, so the same math (and the chat) can use it
+  function liveAsK() {
+    const w = liveWindow(), up = pctIn("#live-up"), down = pctIn("#live-down"), manualT = inputNum("#live-target");
+    return {
+      example: false, live: true,
+      read: { ok: true, platform: "Kalshi", asset: live.asset, title: `${live.asset} up or down, ${hhmm(w.start)}–${hhmm(w.close)}`, qtype: "up_down",
+        target: manualT ?? live.autoTarget, targetLabel: manualT != null ? "Price to beat (you entered)" : "Price at window start (estimated)", shown: null,
+        upPct: up, downPct: down, upBuy: up, downBuy: down, up, down, upAssumed: false, downAssumed: false, chance: up, recent: [], notes: "", rules: null, volume: null, timeLeftText: null, clock: null },
+      spot: live.data, spotNote: live.err, closeAt: w.close, closeNote: "Live window", contracts: +$("#contracts").value || 10, rule: ruleKey(),
+      review: null, reviewState: "none", ageSecs: 0, ageSource: "live",
+    };
+  }
+
+  async function liveRefresh() {
+    if (live.fetching || !mcp || mode() !== "live") return;
+    live.fetching = true;
+    try { live.data = await fetchMarket(live.asset); live.err = ""; computeAutoTarget(); }
+    catch (e) { live.err = (e && e.message) || "no source answered"; }
+    finally { live.fetching = false; renderLive(); }
+  }
+  function stopLive() { clearInterval(live.timer); clearInterval(live.tick); live.timer = live.tick = null; }
+  function startLive() {
+    stopLive();
+    if (!mcp) { renderLive(); return; }
+    liveRefresh();
+    live.timer = setInterval(() => { if (!document.hidden) liveRefresh(); }, LIVE_REFRESH_MS);
+    live.tick = setInterval(() => { if (!document.hidden) renderLive(); }, 1000);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && mode() === "live" && live.timer) liveRefresh(); });
+
+  function renderLive() {
+    if (mode() !== "live") return;
+    const out = $("#result"), w = liveWindow();
+    clearInterval(countdownTimer);
+    if (w.start !== live.windowStart) {
+      if (live.windowStart != null) { ["#live-up", "#live-down", "#live-target"].forEach((id) => { $(id).value = ""; }); live.rolled = true; }
+      live.windowStart = w.start; computeAutoTarget();
+    }
+    if (!mcp) {
+      out.replaceChildren(h("section", { class: "panel" }, h("h2", { text: "Live mode" }),
+        h("p", { class: "muted", text: "Live mode needs your Crypto.com or CoinGecko connector, which only works when this page is open in claude.ai. Open it there, or use the Kalshi screenshot mode." })));
+      return;
+    }
+    if (!live.data) {
+      out.replaceChildren(h("section", { class: "panel" }, h("h2", { text: `Live ${live.asset}` }),
+        h("p", { class: live.err ? "notice bad" : "muted", text: live.err ? `Couldn't load live prices: ${live.err}` : "Loading live prices…" })));
+      return;
+    }
+    const st = liveAsK(), m = computeK(st), r = st.read, R = m.rule, n = m.n;
+    const hasOdds = m.sides.length > 0;
+    const problems = m.hardSkip.filter((x) => !/odds/i.test(x));
+    const thr = m.scen ? { up: maxEntry(m.scen.map((x) => x.pUp), n, R), down: maxEntry(m.scen.map((x) => 1 - x.pUp), n, R) } : null;
+    const dir = hasOdds && m.call === "bet_up" ? "up" : hasOdds && m.call === "bet_down" ? "down" : "skip";
+    const best = m.best;
+    const age = Math.round((Date.now() - live.data.fetchedAt) / 1000);
+
+    const ticket = h("section", { class: "ticket", "data-dir": hasOdds ? dir : "skip", "aria-label": "Live call" },
+      h("div", { class: "ticket-top" },
+        h("div", {}, h("div", { class: "sym", text: `${live.asset} up or down` }), h("div", { class: "muted", text: `Window ${hhmm(w.start)}–${hhmm(w.close)} · live` })),
+        h("div", { style: "text-align:right" }, h("div", { class: "eyebrow", text: "Time left" }), h("div", { class: "countdown", text: mmss((w.close - Date.now()) / 1000) }))),
+      live.rolled ? h("p", { class: "muted", text: "A new window started, so the prices you typed were cleared. Enter the new ones from Kalshi." }) : null,
+      hasOdds ? h("div", { class: "call", text: dir === "up" ? "▲ Bet Up" : dir === "down" ? "▼ Bet Down" : "Skip" })
+        : h("div", { class: "call", style: "font-size:1.9rem", text: m.pUp != null ? `Up ${Math.round(m.pUp * 100)}% · Down ${100 - Math.round(m.pUp * 100)}%` : "Waiting for data" }),
+      !hasOdds && m.pUp != null ? h("p", { class: "muted", text: "Fair odds from the live price and time left. Type Kalshi's prices above to get a bet or skip call." }) : null,
+      problems.length ? h("p", { class: "edge", text: problems[0] }) : null,
+      hasOdds && best && !problems.length ? h("p", { class: "edge" }, `Buy ${best.side === "up" ? "Up" : "Down"} at ${best.price}%. Expected profit `, h("b", { text: usdTotal(best.ev, n) }), ` on ${n} contract${n > 1 ? "s" : ""} after fees.`) : null,
+      hasOdds && !best && !problems.length ? h("ul", { class: "plain" }, m.sides.map((x) => h("li", {}, h("b", { text: x.side === "up" ? "Up" : "Down" }),
+        `: math says ${Math.round(x.q * 100)}%, Kalshi costs ${x.price}% → `, h("b", { class: "num", text: usdTotal(x.ev, n) }), ` on ${n}.`))) : null,
+      thr ? h("div", { class: "facts" },
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: "Bet Up only at" }), h("b", { class: "num", text: thr.up != null ? `${thr.up}% or less` : "No price works" })),
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: "Bet Down only at" }), h("b", { class: "num", text: thr.down != null ? `${thr.down}% or less` : "No price works" }))) : null,
+      hasOdds && m.pUp != null && m.mktUp != null ? h("div", { class: "meter" },
+        h("div", { class: "ticket-top" }, h("span", {}, "Math: ", h("b", { class: "num", text: `${Math.round(m.pUp * 100)}% Up` })), h("span", { class: "muted num", text: `Kalshi: ${Math.round(m.mktUp * 100)}%` })),
+        (() => { const bar = h("div", { class: "dual", role: "img", "aria-label": `Math ${Math.round(m.pUp * 100)} percent, Kalshi ${Math.round(m.mktUp * 100)} percent` }, h("span", { class: "mk k" }), h("span", { class: "mk m" }));
+          bar.children[0].style.left = `${m.mktUp * 100}%`; bar.children[1].style.left = `${m.pUp * 100}%`; return bar; })()) : null);
+
+    const panel = h("section", { class: "panel" }, h("h2", { text: "Live price vs target" }),
+      h("div", { class: "facts" },
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: "Price now" }), h("b", { class: "num", text: money(m.S) })),
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: r.targetLabel }), h("b", { class: "num", text: money(r.target) })),
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: "Distance" }), h("b", { class: "num", text: m.S != null && r.target != null ? `${m.S - r.target >= 0 ? "+" : "−"}${money(Math.abs(m.S - r.target))}` : "—" })),
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: "Typical move in time left" }), h("b", { class: "num", text: m.sd ? `±${money(m.sd)}` : "—" })),
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: "Volatility used" }), h("b", { class: "num", text: `${Math.round(m.vol * 100)}%/yr` }), h("span", { class: "muted", style: "font-size:0.78rem", text: m.measVol ? "measured live" : "typical (not measured)" })),
+        h("div", { class: "fact" }, h("span", { class: "eyebrow", text: "Momentum 5 / 15 min" }), h("b", { class: "num", text: `${sgn(live.data.mom5, 2)}% / ${sgn(live.data.mom15, 2)}%` }))),
+      live.data.candles.length >= 2 ? reconChart({ price_points: live.data.candles.map((c, i, a) => ({ label: i === 0 ? hhmm(c.t) : i === a.length - 1 ? "now" : "", close: c.close })), support: [], resistance: [], target: r.target }) : null,
+      h("p", { class: "muted", style: "font-size:0.85rem", text: [
+        `Updated ${age}s ago from ${live.data.sources.map((x) => `${x.name} ${money(x.price)}`).join(", ")}; refreshes every ${LIVE_REFRESH_MS / 1000}s.`,
+        live.data.disagreePct != null ? `Sources agree within ${live.data.disagreePct.toFixed(3)}%.` : "",
+        inputNum("#live-target") == null ? live.autoNote : "", live.err ? `Last refresh failed: ${live.err}` : "",
+        live.data.notes.length ? live.data.notes.join("; ") : ""].filter(Boolean).join(" ") }),
+      h("div", { class: "actions" }, h("button", { class: "ghost", type: "button", id: "live-now", text: live.fetching ? "Refreshing…" : "Refresh now" })),
+      h("p", { class: "muted", style: "font-size:0.85rem", text: `Rule (${m.ruleName}): ${R.text}` }));
+
+    out.replaceChildren(ticket, panel);
+    const btn = $("#live-now"); if (btn) { btn.disabled = live.fetching; btn.addEventListener("click", liveRefresh); }
+  }
+
+  document.querySelectorAll('input[name="asset"]').forEach((el) => el.addEventListener("change", () => {
+    live.asset = el.value; live.data = null; live.err = ""; live.autoTarget = null; live.rolled = false;
+    ["#live-up", "#live-down", "#live-target"].forEach((id) => { $(id).value = ""; });
+    renderLive(); liveRefresh();
+  }));
+  ["#live-up", "#live-down", "#live-target"].forEach((id) => $(id).addEventListener("input", () => { live.rolled = false; renderLive(); }));
+  $("#contracts").addEventListener("input", () => { if (mode() === "live") renderLive(); });
+
   // ---------- mode switching ----------
   const HINTS = { kalshi: "From Photos. Include the target price, the countdown, the Up/Down prices and your phone's clock.", stock: "From Photos or Files. Best with the ticker and price axis visible." };
   function applyMode() {
-    const md = mode();
-    $("#kalshi-opts").hidden = md !== "kalshi"; $("#stock-opts").hidden = md !== "stock";
-    if (!file) $("#file-hint").textContent = HINTS[md];
+    const md = mode(), isLive = md === "live";
+    $("#kalshi-opts").hidden = md === "stock"; $("#stock-opts").hidden = md !== "stock"; $("#live-opts").hidden = !isLive;
+    $("#up-h").hidden = isLive; $("#drop").hidden = isLive; $("#go-row").hidden = isLive;
+    if (!file && !isLive) $("#file-hint").textContent = HINTS[md];
     go.textContent = md === "kalshi" ? "Check this market" : "Analyze chart";
     steps.hidden = true; say("");
-    if (!hasResult) (md === "kalshi" ? kalshiExample : stockExample)();
+    if (isLive) { startLive(); return; }
+    stopLive();
+    if (md === "kalshi") { if (kState && !kState.example) renderK(); else kalshiExample(); }
+    else { if (lastStock && !lastStock.example) render(lastStock); else stockExample(); }
   }
   document.querySelectorAll('input[name="mode"]').forEach((el) => el.addEventListener("change", applyMode));
   function applyRule() {
     $("#rule-note").textContent = RULES[ruleKey()].text;
+    if (mode() === "live") { renderLive(); return; }
+    if (mode() === "stock") return;
     if (kState && kState.example) kalshiExample();
     else if (kState) { kState.rule = ruleKey(); if (kState.reviewState === "done") kState.reviewState = "stale"; renderK(); }
   }
@@ -1410,9 +1562,10 @@ If the user attaches a screenshot, describe what you see in it and how it relate
   // ---------- light up capabilities ----------
   (async () => {
     const c = window.claude;
-    if (!c || !c.use) { say("Open this page in claude.ai to analyze charts. The example below shows what you'll get.", false); return; }
+    if (!c || !c.use) { say("Open this page in claude.ai to use it. Live mode and screenshot checks only work there.", false); return; }
     const [s, m] = await Promise.all([c.use("sample"), c.use("mcp")]);
     mcp = m;
+    if (mode() === "live") startLive();
     if (!s) { say("Claude isn't available in this view, so charts can't be analyzed here. Open the page in claude.ai.", true); return; }
     const lim = await s.limits().catch(() => null);
     initChat(s, lim);
