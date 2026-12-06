@@ -1,0 +1,385 @@
+<title>Used Car Check</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&family=Overpass+Mono:wght@500;700&display=swap">
+<style>
+/* VOICE everyday tool for a first-time buyer
+   IDEA a highway sign + mechanic's inspection sheet: green sign band for the verdict, ruled sheet for the evidence
+   PICTURE a deal gauge: the asking price as a needle across great / fair / pricey / walk-away zones
+   COLOUR white ground, ink #121417, highway green #0b6e4f dominant, signal red #c8102e for flags, sign yellow #f2b705 as caution
+   TYPE Overpass (highway-sign lettering) + Overpass Mono for figures
+   LAYOUT laptop: inputs left, gauge + verdict right; phone: title, inputs, gauge, then the sheet */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1412);--ink:light-dark(#121417,#e9efec);--muted:light-dark(#5b6560,#9fb0a8);--line:light-dark(#dfe5e2,#26302c);
+--sunk:light-dark(#f3f6f4,#16201c);--green:light-dark(#0b6e4f,#1f9d72);--green-ink:#ffffff;--red:light-dark(#c8102e,#ff6b6b);--yellow:light-dark(#b98a00,#f2b705);
+--red-bg:light-dark(#fdecee,#3a1a1d);--yel-bg:light-dark(#fff6d9,#33290c);--grn-bg:light-dark(#e6f4ee,#12291f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Overpass",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto;display:grid;gap:20px}
+h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,46px)}h2{font-size:22px}h3{font-size:17px}
+p{margin:0}.muted{color:var(--muted)}.num{font-family:"Overpass Mono",ui-monospace,monospace;white-space:nowrap}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;background:var(--bg)}
+label.f{display:grid;gap:4px;font-weight:600;font-size:15px}
+textarea,input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);width:100%}
+textarea{resize:vertical;min-height:120px}
+textarea:focus-visible,input:focus-visible,button:focus-visible,.pick:focus-within{outline:2px solid var(--green);outline-offset:2px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.pick{display:flex;gap:12px;align-items:center;border:1.5px dashed var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--sunk)}
+.pick input{position:absolute;width:1px;height:1px;opacity:0}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs img{width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+button{font:inherit;font-weight:800;border-radius:10px;padding:12px 18px;border:1px solid transparent;cursor:pointer}
+.go{background:var(--green);color:var(--green-ink);font-size:17px}.go:disabled{opacity:.45;cursor:not-allowed}
+.ghost{background:transparent;color:var(--ink);border-color:var(--line);font-weight:600}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.note{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--sunk)}.note.bad{background:var(--red-bg)}
+.sign{background:var(--green);color:var(--green-ink);border-radius:14px;padding:18px 18px 16px;display:grid;gap:10px;position:relative}
+.sign[data-v=overpriced]{background:var(--yellow);color:#1a1400}.sign[data-v=walk_away]{background:var(--red);color:#fff}
+.sign::after{content:"";position:absolute;inset:5px;border:2px solid currentColor;border-radius:10px;opacity:.55;pointer-events:none}
+.ex{justify-self:start;font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.25);color:inherit}
+.car{font-size:clamp(22px,3vw,30px);font-weight:900}
+.verdict{font-size:clamp(40px,6vw,64px);font-weight:900;line-height:1;letter-spacing:-.03em}
+.gauge{width:100%;max-width:460px;justify-self:center}
+.gauge svg{display:block;width:100%;height:auto}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px 16px}
+.kv div{display:grid;gap:1px}.kv span{font-size:13px;opacity:.85}.kv b{font-weight:800;font-size:17px;overflow-wrap:anywhere}
+.sheet{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media(max-width:860px){.sheet{grid-template-columns:minmax(0,1fr)}}
+.card{border-top:3px solid var(--ink);padding-top:12px;display:grid;gap:10px;align-content:start}
+.card.red{border-color:var(--red)}.card.grn{border-color:var(--green)}.card.yel{border-color:var(--yellow)}
+ul.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.list li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.pill{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;margin-top:2px}
+.pill.high{background:var(--red);color:#fff}.pill.medium{background:var(--yellow);color:#1a1400}.pill.low{background:var(--sunk);color:var(--ink);border:1px solid var(--line)}
+.pill.ok{background:var(--green);color:#fff}
+.issue{display:grid;gap:2px;padding-bottom:8px;border-bottom:1px solid var(--line)}.issue:last-child{border-bottom:0}
+.check li{grid-template-columns:24px 1fr}.check input{width:20px;height:20px;accent-color:var(--green);margin-top:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:7px 6px;border-top:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted);border-top:0;font-weight:600}
+.script{display:grid;gap:6px}.script p{padding:10px 12px;border-radius:10px;background:var(--sunk)}
+a{color:var(--green);font-weight:600}
+.recent{display:flex;gap:8px;flex-wrap:wrap}.recent button{font-size:14px;padding:8px 12px}
+.chatlog{display:grid;gap:8px;max-height:55vh;overflow-y:auto}.chatlog:empty{display:none}
+.bub{padding:10px 12px;border-radius:12px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.user{justify-self:end;background:var(--green);color:#fff}.bub.assistant{justify-self:start;background:var(--sunk)}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+footer{font-size:14px}
+</style>
+
+<div class="band"><div class="wrap">
+  <div style="display:grid;gap:6px">
+    <h1>Used Car Check</h1>
+    <p class="muted" style="max-width:62ch">Paste a listing or add screenshots from Marketplace, Craigslist, OfferUp or a dealer site. You get a fair-price estimate, red flags, known problems for that model, questions to ask the seller and what to offer.</p>
+  </div>
+
+  <div class="top">
+    <form class="panel" id="form" autocomplete="off">
+      <label class="f" for="listing">Listing text
+        <textarea id="listing" placeholder="Paste the title, price, mileage and description here"></textarea></label>
+      <label class="pick" for="shots"><svg width="30" height="22" viewBox="0 0 30 22" aria-hidden="true"><rect x="1" y="1" width="28" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="8" r="2.5" fill="currentColor"/><path d="M3 19l8-7 5 4 4-3 7 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span><b id="shots-name">Add screenshots or photos</b><br><span class="muted" style="font-size:14px" id="shots-hint">The listing page, the price, the car itself</span></span>
+        <input type="file" id="shots" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="row2">
+        <label class="f" for="budget">Your budget ($)<input type="number" id="budget" inputmode="numeric" placeholder="optional"></label>
+        <label class="f" for="where">Your city or ZIP<input type="text" id="where" placeholder="optional"></label>
+      </div>
+      <label class="f" for="extra">Anything else?<input type="text" id="extra" placeholder="e.g. first car, mostly highway driving"></label>
+      <div class="actions"><button class="go" id="go" type="submit" disabled>Check this car</button><button class="ghost" id="stop" type="button" hidden>Stop</button></div>
+      <p class="note" id="status" hidden></p>
+      <div id="recent-wrap" hidden style="display:grid;gap:6px"><span class="muted" style="font-size:14px">Recent checks</span><div class="recent" id="recent"></div></div>
+    </form>
+    <div id="verdict"></div>
+  </div>
+
+  <div id="sheet"></div>
+
+  <section class="panel" id="chat" hidden>
+    <div class="actions" style="justify-content:space-between"><h2>Ask about this car</h2><button class="ghost" id="chat-clear" type="button" style="padding:8px 12px">Clear</button></div>
+    <p class="muted" id="chat-hint" style="font-size:15px">For example: is this a good first car? What would you offer? What should I look at on the test drive?</p>
+    <div class="chatlog" id="chatlog"></div>
+    <label class="f" for="chat-in">Your question<textarea id="chat-in" style="min-height:64px" placeholder="Ask anything about this car or listing"></textarea></label>
+    <div class="actions"><button class="go" id="chat-send" type="button" disabled>Send</button><button class="ghost" id="chat-stop" type="button" hidden>Stop</button></div>
+    <p class="note bad" id="chat-msg" hidden></p>
+  </section>
+
+  <footer class="muted">Prices are Claude's estimates from general market knowledge, not live sales data. Compare with <a href="https://www.kbb.com/whats-my-car-worth/" target="_blank" rel="noopener">Kelley Blue Book</a> or <a href="https://www.edmunds.com/appraisal/" target="_blank" rel="noopener">Edmunds</a> before you buy, and get a pre-purchase inspection. Each check uses your own Claude usage.</footer>
+</div></div>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const svg = tag.startsWith("svg:");
+  const el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "text") el.textContent = v; else el.setAttribute(k, v); }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
+  return el;
+}
+const num = (v) => { const n = typeof v === "string" ? parseFloat(v.replace(/[$,\s]/g, "")) : v; return typeof n === "number" && isFinite(n) ? n : null; };
+const usd = (n) => (n == null ? "—" : "$" + Math.round(n).toLocaleString());
+const str = (v) => (v == null ? "" : String(v));
+const arr = (v) => (Array.isArray(v) ? v : []);
+const pick = (v, a, d) => (a.includes(v) ? v : d);
+const VERDICTS = { great_deal: "Great deal", good_deal: "Good deal", fair: "Fair price", overpriced: "Overpriced", walk_away: "Walk away" };
+
+let sample = null, imgMax = 0, ctl = null, files = [], current = null, toolsOK = false;
+
+// ---------- normalize Claude's answer ----------
+function clean(r) {
+  r = r && typeof r === "object" ? r : {};
+  const c = r.car || {}, f = r.fair_price || {}, o = r.offer || {}, k = r.costs || {};
+  let low = num(f.low), high = num(f.high); if (low != null && high != null && low > high) [low, high] = [high, low];
+  return {
+    ok: r.is_car_listing !== false,
+    car: { year: num(c.year), make: str(c.make), model: str(c.model), trim: str(c.trim), mileage: num(c.mileage), price: num(c.price),
+      seller: str(c.seller_type), title: str(c.title_status), location: str(c.location), vin: str(c.vin).toUpperCase().replace(/[^A-HJ-NPR-Z0-9]/g, ""),
+      drivetrain: str(c.drivetrain), transmission: str(c.transmission), engine: str(c.engine) },
+    fair: { low, high, typical: num(f.typical), basis: str(f.basis), confidence: pick(f.confidence, ["low", "medium", "high"], "low") },
+    verdict: pick(r.verdict, Object.keys(VERDICTS), "fair"), score: Math.max(0, Math.min(100, num(r.score) ?? 50)),
+    headline: str(r.headline), summary: str(r.summary),
+    offer: { opening: num(o.opening), target: num(o.target), walk: num(o.walk_away), script: arr(o.script).map(str).slice(0, 5) },
+    red: arr(r.red_flags).slice(0, 10).map((x) => ({ text: str(x && x.text), sev: pick(x && x.severity, ["high", "medium", "low"], "medium"), why: str(x && x.why) })).filter((x) => x.text),
+    good: arr(r.good_signs).map(str).filter(Boolean).slice(0, 8),
+    scam: pick(r.scam_risk, ["low", "medium", "high"], "low"), scamNotes: str(r.scam_notes),
+    issues: arr(r.known_issues).slice(0, 8).map((x) => ({ issue: str(x && x.issue), check: str(x && x.check), cost: str(x && x.cost) })).filter((x) => x.issue),
+    questions: arr(r.questions).map(str).filter(Boolean).slice(0, 12),
+    inspection: arr(r.inspection).map(str).filter(Boolean).slice(0, 14),
+    costs: { mpg: str(k.mpg), fuel: num(k.fuel_per_year), maint: num(k.maintenance_per_year), upcoming: arr(k.upcoming).slice(0, 6).map((x) => ({ item: str(x && x.item), cost: str(x && x.cost), when: str(x && x.when) })).filter((x) => x.item) },
+    missing: arr(r.missing_info).map(str).filter(Boolean).slice(0, 6),
+  };
+}
+const carName = (c) => [c.year, c.make, c.model, c.trim].filter(Boolean).join(" ") || "This car";
+
+// ---------- the gauge ----------
+function gauge(d) {
+  const { low, high } = d.fair, price = d.car.price;
+  const W = 320, H = 196, cx = 160, cy = 168, R = 128;
+  const svg = h("svg:svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `Asking ${usd(price)} against a fair range of ${usd(low)} to ${usd(high)}` });
+  if (low == null || high == null) { svg.append(h("svg:text", { x: cx, y: 110, "text-anchor": "middle", fill: "currentColor", "font-size": 15, text: "Not enough info to price it" })); return svg; }
+  const span = high - low || high * 0.1, min = Math.max(0, low - span * 1.2), max = high + span * 1.6;
+  const ang = (v) => Math.PI * (1 - Math.min(1, Math.max(0, (v - min) / (max - min))));
+  const pt = (v, r) => [cx + r * Math.cos(ang(v)), cy - r * Math.sin(ang(v))];
+  const arc = (a, b, col) => { const [x1, y1] = pt(a, R), [x2, y2] = pt(b, R); svg.append(h("svg:path", { d: `M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`, fill: "none", stroke: col, "stroke-width": 22 })); };
+  arc(min, low, "#7fd3a8"); arc(low, high, "#ffffff"); arc(high, high + span * 0.6, "#f2b705"); arc(high + span * 0.6, max, "#ff6b6b");
+  for (const [v, label] of [[low, usd(low)], [high, usd(high)]]) {
+    const [x1, y1] = pt(v, R - 16), [x2, y2] = pt(v, R + 16), [tx, ty] = pt(v, R + 30);
+    svg.append(h("svg:line", { x1, y1, x2, y2, stroke: "currentColor", "stroke-width": 2 }));
+    svg.append(h("svg:text", { x: tx, y: ty, "text-anchor": v === low ? "end" : "start", fill: "currentColor", "font-size": 13, "font-family": "Overpass Mono, monospace", text: label }));
+  }
+  if (price != null) {
+    const [nx, ny] = pt(price, R - 6);
+    svg.append(h("svg:line", { x1: cx, y1: cy, x2: nx, y2: ny, stroke: "currentColor", "stroke-width": 4, "stroke-linecap": "round" }));
+  }
+  svg.append(h("svg:circle", { cx, cy, r: 8, fill: "currentColor" }));
+  return svg;
+}
+
+// ---------- render ----------
+function render(d, example) {
+  current = d; const c = d.car;
+  const sign = h("section", { class: "sign", "data-v": d.verdict, "aria-label": "Verdict" },
+    example ? h("span", { class: "ex", text: "Example with a fictional listing. Check your own car above." }) : null,
+    h("div", { class: "car", text: carName(c) }),
+    h("div", { class: "verdict", text: VERDICTS[d.verdict] }),
+    h("div", { class: "gauge" }, gauge(d)),
+    h("p", { style: "text-align:center;font-size:17px;margin-top:-6px" }, "Asking ", h("b", { class: "num", style: "font-size:24px", text: usd(c.price) })),
+    d.headline ? h("p", { style: "font-weight:600;font-size:17px", text: d.headline }) : null,
+    h("div", { class: "kv" },
+      h("div", {}, h("span", { text: "Fair price" }), h("b", { class: "num", text: d.fair.low != null ? `${usd(d.fair.low)}–${usd(d.fair.high)}` : "—" })),
+      h("div", {}, h("span", { text: "Open with" }), h("b", { class: "num", text: usd(d.offer.opening) })),
+      h("div", {}, h("span", { text: "Walk away above" }), h("b", { class: "num", text: usd(d.offer.walk) })),
+      h("div", {}, h("span", { text: "Scam risk" }), h("b", { text: d.scam[0].toUpperCase() + d.scam.slice(1) }))));
+  $("#verdict").replaceChildren(sign);
+
+  const list = (items, fn) => h("ul", { class: "list" }, items.map(fn));
+  const vinLinks = c.vin.length === 17 ? h("p", {}, "VIN ", h("b", { class: "num", text: c.vin }), ": ",
+    h("a", { href: `https://www.nhtsa.gov/recalls?vin=${c.vin}`, target: "_blank", rel: "noopener", text: "check recalls" }), " · ",
+    h("a", { href: "https://www.nicb.org/vincheck", target: "_blank", rel: "noopener", text: "check if stolen or totaled (free)" })) : h("p", { class: "muted", text: "No VIN in the listing. Ask for it before you go see the car." });
+
+  const qText = d.questions.map((q, i) => `${i + 1}. ${q}`).join("\n");
+  const copyBtn = h("button", { class: "ghost", type: "button", style: "padding:8px 12px;justify-self:start", text: "Copy questions" });
+  copyBtn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(qText); copyBtn.textContent = "Copied"; } catch (e) { copyBtn.textContent = "Select and copy the list"; const sel = getSelection(); const r = document.createRange(); r.selectNodeContents(qList); sel.removeAllRanges(); sel.addRange(r); } });
+  const qList = h("ol", { style: "margin:0;padding-left:1.3em;display:grid;gap:6px" }, d.questions.map((q) => h("li", { text: q })));
+
+  const sheet = h("div", { class: "sheet" },
+    h("section", { class: "card" }, h("h2", { text: "The listing" }),
+      h("div", { class: "kv" },
+        h("div", {}, h("span", { class: "muted", text: "Price" }), h("b", { class: "num", text: usd(c.price) })),
+        h("div", {}, h("span", { class: "muted", text: "Miles" }), h("b", { class: "num", text: c.mileage != null ? Math.round(c.mileage).toLocaleString() : "Not listed" })),
+        h("div", {}, h("span", { class: "muted", text: "Title" }), h("b", { text: c.title || "Not listed" })),
+        h("div", {}, h("span", { class: "muted", text: "Seller" }), h("b", { text: c.seller || "Unknown" })),
+        c.location ? h("div", {}, h("span", { class: "muted", text: "Location" }), h("b", { text: c.location })) : null,
+        c.engine || c.transmission ? h("div", {}, h("span", { class: "muted", text: "Drivetrain" }), h("b", { text: [c.engine, c.transmission, c.drivetrain].filter(Boolean).join(", ") })) : null),
+      d.summary ? h("p", { text: d.summary }) : null,
+      d.fair.basis ? h("p", { class: "muted", style: "font-size:15px", text: `Price estimate (${d.fair.confidence} confidence): ${d.fair.basis}` }) : null,
+      vinLinks,
+      d.missing.length ? h("p", { class: "muted", style: "font-size:15px", text: `Missing from the listing: ${d.missing.join("; ")}.` }) : null),
+    h("section", { class: "card red" }, h("h2", { text: `Red flags (${d.red.length})` }),
+      d.red.length ? list(d.red, (x) => h("li", {}, h("span", { class: `pill ${x.sev}`, text: x.sev }), h("div", {}, h("b", { text: x.text }), x.why ? h("div", { class: "muted", style: "font-size:15px", text: x.why }) : null))) : h("p", { class: "muted", text: "Nothing obvious from the listing." }),
+      d.scamNotes ? h("p", { class: "note" + (d.scam === "high" ? " bad" : ""), text: d.scamNotes }) : null,
+      d.good.length ? h("h3", { text: "Good signs", style: "margin-top:6px" }) : null,
+      d.good.length ? list(d.good, (x) => h("li", {}, h("span", { class: "pill ok", text: "good" }), h("div", { text: x }))) : null),
+    h("section", { class: "card yel" }, h("h2", { text: `Known problems for this model` }),
+      d.issues.length ? h("div", { style: "display:grid;gap:8px" }, d.issues.map((x) => h("div", { class: "issue" }, h("b", { text: x.issue }),
+        x.check ? h("span", { style: "font-size:15px", text: `Check: ${x.check}` }) : null, x.cost ? h("span", { class: "muted", style: "font-size:15px", text: `Typical repair: ${x.cost}` }) : null)))
+        : h("p", { class: "muted", text: "No well-known problems for this model and year." })),
+    h("section", { class: "card grn" }, h("h2", { text: "Questions for the seller" }), qList, copyBtn),
+    h("section", { class: "card" }, h("h2", { text: "Test drive checklist" }),
+      h("ul", { class: "list check" }, d.inspection.map((x, i) => { const id = `chk-${i}`; return h("li", {}, h("input", { type: "checkbox", id }), h("label", { for: id, text: x })); }))),
+    h("section", { class: "card" }, h("h2", { text: "How to negotiate" }),
+      h("div", { class: "kv" },
+        h("div", {}, h("span", { class: "muted", text: "Open with" }), h("b", { class: "num", text: usd(d.offer.opening) })),
+        h("div", {}, h("span", { class: "muted", text: "Aim for" }), h("b", { class: "num", text: usd(d.offer.target) })),
+        h("div", {}, h("span", { class: "muted", text: "Walk away above" }), h("b", { class: "num", text: usd(d.offer.walk) }))),
+      d.offer.script.length ? h("div", { class: "script" }, d.offer.script.map((s) => h("p", { text: `“${s}”` }))) : null),
+    h("section", { class: "card" }, h("h2", { text: "What it costs to own" }),
+      h("div", { class: "kv" },
+        h("div", {}, h("span", { class: "muted", text: "Fuel economy" }), h("b", { text: d.costs.mpg || "—" })),
+        h("div", {}, h("span", { class: "muted", text: "Gas per year" }), h("b", { class: "num", text: usd(d.costs.fuel) })),
+        h("div", {}, h("span", { class: "muted", text: "Upkeep per year" }), h("b", { class: "num", text: usd(d.costs.maint) }))),
+      d.costs.upcoming.length ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { text: "Coming up" }), h("th", { text: "Cost" }), h("th", { text: "When" }))),
+        h("tbody", {}, d.costs.upcoming.map((x) => h("tr", {}, h("td", { text: x.item }), h("td", { class: "num", text: x.cost }), h("td", { text: x.when })))))) : null,
+      h("p", { class: "muted", style: "font-size:15px", text: "Gas assumes about 12,000 miles a year. Get an insurance quote before you buy; for new drivers it can cost more than the car payment." })),
+    h("section", { class: "card grn" }, h("h2", { text: "Before you pay" }),
+      h("ul", { class: "list" }, [
+        "Run a history report (Carfax or AutoCheck) with the VIN.",
+        "Get a pre-purchase inspection at an independent mechanic, usually $100–200.",
+        "Make sure the name on the title matches the seller's ID, and there's no lien.",
+        "Meet in daylight at a public place, ideally a police station's safe-trade spot.",
+        "Never pay a deposit before seeing the car. No gift cards, crypto or wire transfers.",
+      ].map((x) => h("li", {}, h("span", { class: "pill low", text: "do" }), h("div", { text: x }))))));
+  $("#sheet").replaceChildren(sheet);
+}
+
+// ---------- prompt ----------
+function prompt() {
+  const listing = $("#listing").value.trim().slice(0, 12000), budget = num($("#budget").value), where = $("#where").value.trim(), extra = $("#extra").value.trim();
+  return `You are an experienced, honest used-car advisor helping a young first-time buyer judge a listing. ${files.length ? `The attached ${files.length} image(s) are screenshots or photos of the listing and/or car; read everything visible in them, including small text.` : ""}
+Today is ${new Date().toDateString()}. ${where ? `Buyer's area: ${where}.` : ""} ${budget ? `Buyer's budget: $${budget}.` : ""} ${extra ? `Buyer's note: ${extra}.` : ""}
+LISTING TEXT (may be empty if only images):
+"""${listing}"""
+
+Do a full check:
+- Identify the car (year, make, model, trim, engine, transmission, drivetrain), mileage, price, seller type, title status, location and VIN if shown.
+- Estimate a fair private-party price range for this car with this mileage and condition in today's market, from your general knowledge. Say plainly what it's based on and how confident you are. Don't pretend to have live sales data.
+- Red flags with severity: price far below market, salvage/rebuilt/lost title, seller can't show title, deposit or shipping requests, payment by gift card/wire/crypto, "selling for a friend", vague or copy-pasted descriptions, stock photos, mileage inconsistent with age, warning lights, accident or flood signs, curbstoning, odometer issues. Only list flags supported by the listing.
+- Scam risk and why.
+- Known problems for this specific model and year range that buyers should check, with what to look for and a rough repair cost. Only well-documented issues; say if you're unsure.
+- 6-10 specific questions to ask the seller.
+- A test-drive and walk-around checklist tailored to this car (8-14 items).
+- Negotiation: opening offer, realistic target, walk-away price, and 2-4 short lines the buyer can actually say.
+- Cost to own: mpg, gas per year at ~12,000 miles and today's typical US gas prices, typical yearly maintenance, and big items likely due soon at this mileage.
+- What important info is missing from the listing.
+Write simply and directly to the buyer. Use whole US dollars.
+
+Reply with only this JSON:
+{"is_car_listing": true,
+ "car": {"year": 2015, "make": "", "model": "", "trim": "", "mileage": 128000, "price": 8900, "seller_type": "private|dealer|unknown", "title_status": "clean|salvage|rebuilt|lien|missing|unknown", "location": "", "vin": "", "engine": "", "transmission": "", "drivetrain": ""},
+ "fair_price": {"low": 7800, "high": 9200, "typical": 8500, "basis": "one or two sentences", "confidence": "low|medium|high"},
+ "verdict": "great_deal|good_deal|fair|overpriced|walk_away", "score": 0-100,
+ "headline": "one short sentence verdict", "summary": "2-3 sentences",
+ "offer": {"opening": 7900, "target": 8400, "walk_away": 8900, "script": ["..."]},
+ "red_flags": [{"text": "", "severity": "high|medium|low", "why": ""}], "good_signs": [""],
+ "scam_risk": "low|medium|high", "scam_notes": "",
+ "known_issues": [{"issue": "", "check": "", "cost": "$300-600"}],
+ "questions": [""], "inspection": [""],
+ "costs": {"mpg": "30 city / 39 hwy", "fuel_per_year": 1300, "maintenance_per_year": 700, "upcoming": [{"item": "", "cost": "$400-700", "when": "soon"}]},
+ "missing_info": [""]}
+If this isn't a car listing, set is_car_listing to false.`;
+}
+
+// ---------- recent checks (this browser only) ----------
+const KEY = "used-car-checks";
+function loadRecent() { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } }
+function saveRecent(d) { try { const all = loadRecent().filter((x) => carName(x.car) + x.car.price !== carName(d.car) + d.car.price); all.unshift(d); localStorage.setItem(KEY, JSON.stringify(all.slice(0, 8))); } catch (e) {} showRecent(); }
+function showRecent() {
+  const all = loadRecent(); $("#recent-wrap").hidden = !all.length;
+  $("#recent").replaceChildren(...all.map((d) => { const b = h("button", { class: "ghost", type: "button", text: `${carName(d.car)} · ${usd(d.car.price)}` }); b.addEventListener("click", () => { render(d, false); resetChat(); }); return b; }));
+}
+
+// ---------- form ----------
+const go = $("#go"), stopBtn = $("#stop"), status = $("#status");
+const say = (t, bad) => { status.hidden = !t; status.textContent = t || ""; status.classList.toggle("bad", !!bad); };
+const ready = () => { go.disabled = !sample || !!ctl || (!$("#listing").value.trim() && !files.length); };
+$("#listing").addEventListener("input", ready);
+$("#shots").addEventListener("change", (e) => {
+  files = [...(e.target.files || [])].slice(0, imgMax || 5);
+  $("#shots-name").textContent = files.length ? `${files.length} image${files.length > 1 ? "s" : ""} added` : "Add screenshots or photos";
+  $("#thumbs").replaceChildren(...files.map((f) => { const i = h("img", { alt: "" }); i.src = URL.createObjectURL(f); return i; }));
+  ready();
+});
+const ERR = { not_granted: "This page isn't allowed to use Claude for your account.", sampling_disabled: "Claude isn't available for this account.", images_unavailable: "This view can't send images. Paste the listing text instead.", image_rejected: "One of the images couldn't be used. Try a PNG or JPEG.", rate_limited: "Too many requests or usage limit reached. Try again later.", refused: "Claude declined to analyze this.", invalid_json: "The answer came back malformed. Try again.", session_expired: "Sign in to claude.ai again.", cancelled: "Stopped." };
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault(); if (go.disabled) return;
+  ctl = new AbortController(); ready(); stopBtn.hidden = false;
+  status.hidden = false; status.classList.remove("bad"); status.replaceChildren(h("span", { class: "spin" }), "Checking the car. Usually 30–90 seconds.");
+  try {
+    const opts = { signal: ctl.signal }; if (files.length) opts.images = files;
+    const d = clean(await sample.json(prompt(), opts));
+    if (!d.ok) { say("That doesn't look like a car listing. Paste the listing text or add a screenshot of it.", true); return; }
+    render(d, false); saveRecent(d); resetChat(); say("");
+    $("#verdict").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  } catch (err) { say(ERR[err && err.code] || "Something went wrong reaching Claude. Try again.", err && err.code !== "cancelled"); }
+  finally { ctl = null; stopBtn.hidden = true; ready(); }
+});
+stopBtn.addEventListener("click", () => ctl && ctl.abort());
+
+// ---------- chat ----------
+const turns = []; let chatCtl = null;
+function resetChat() { if (chatCtl) chatCtl.abort(); turns.length = 0; drawChat(); }
+function drawChat(stream) {
+  $("#chatlog").replaceChildren(...turns.map((t) => h("div", { class: `bub ${t.role}`, text: t.content })), ...(stream != null ? [h("div", { class: "bub assistant", text: stream || "Thinking…" })] : []));
+  $("#chat-hint").hidden = turns.length > 0 || stream != null; const l = $("#chatlog"); l.scrollTop = l.scrollHeight;
+}
+async function sendChat() {
+  const box = $("#chat-in"), q = box.value.trim(); if (!q || !sample || chatCtl) return;
+  turns.push({ role: "user", content: q }); box.value = ""; drawChat("");
+  chatCtl = new AbortController(); $("#chat-send").hidden = true; $("#chat-stop").hidden = false; $("#chat-msg").hidden = true;
+  const ctx = `You are an honest used-car advisor helping a young first-time buyer. Answer their questions about this car using the analysis below and your knowledge. Be short, plain and practical. Prices are estimates; say so when it matters. Never encourage paying before seeing the car.\n\nANALYSIS:\n${JSON.stringify(current)}`;
+  try { const { text } = await sample([{ role: "user", content: ctx }, ...turns.slice(-12)], { signal: chatCtl.signal, cache: false, onText: ({ text: t }) => drawChat(t) }); turns.push({ role: "assistant", content: text }); }
+  catch (err) { if (err && err.text) turns.push({ role: "assistant", content: err.text + " (stopped)" }); if (err && err.code !== "cancelled") { const m = $("#chat-msg"); m.hidden = false; m.textContent = ERR[err.code] || "Something went wrong. Try again."; } }
+  finally { chatCtl = null; $("#chat-send").hidden = false; $("#chat-stop").hidden = true; drawChat(); }
+}
+$("#chat-send").addEventListener("click", sendChat);
+$("#chat-stop").addEventListener("click", () => chatCtl && chatCtl.abort());
+$("#chat-clear").addEventListener("click", resetChat);
+$("#chat-in").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } });
+
+// ---------- example at rest ----------
+render(clean({
+  car: { year: 2015, make: "Honda", model: "Civic", trim: "LX sedan", mileage: 128400, price: 8900, seller_type: "private", title_status: "clean", location: "Columbus, OH", vin: "", engine: "1.8L 4-cyl", transmission: "CVT automatic", drivetrain: "FWD" },
+  fair_price: { low: 7600, high: 9100, typical: 8300, basis: "Typical private-party asking prices for 2015 Civic LX sedans with 120–140k miles and a clean title.", confidence: "medium" },
+  verdict: "fair", score: 62, headline: "A reasonable price for a reliable car, but don't send the deposit the seller asked for.",
+  summary: "Civics this age hold value well and are cheap to run. At $8,900 it's at the top of the fair range for the mileage, so there's room to negotiate. The deposit request is the main concern.",
+  offer: { opening: 7700, target: 8300, walk_away: 8900, script: ["I'm ready to buy this week with cash, but similar Civics are listing for around $8,200.", "With 128k miles it's due for some maintenance soon. Would you take $7,700?", "I can meet you at $8,300 if the inspection comes back clean."] },
+  red_flags: [{ text: "Seller asks for a $200 Zelle deposit to hold the car", severity: "high", why: "A classic scam pattern. Never pay before you've seen the car and the title." }, { text: "No VIN in the listing", severity: "medium", why: "You need it to check history and recalls." }, { text: "No maintenance records mentioned", severity: "low", why: "Ask for receipts, especially for transmission fluid." }],
+  good_signs: ["Clean title", "One owner, according to the seller", "Photos show matching tires and a clean interior"],
+  scam_risk: "medium", scam_notes: "The deposit request is the biggest warning sign. Insist on seeing the car and the title in person before paying anything.",
+  known_issues: [{ issue: "AC blowing warm", check: "Run the AC on max for 5 minutes on the test drive.", cost: "$500–1,200" }, { issue: "CVT shudder or hesitation", check: "Accelerate gently from a stop and listen for whining or jerking.", cost: "$300 fluid service, much more if worn" }],
+  questions: ["Can you send me the VIN?", "Is the title in your name, and is it clean with no lien?", "When was the transmission fluid last changed?", "Any accidents or paint work?", "Why are you selling it?", "Can I take it to my mechanic for an inspection?"],
+  inspection: ["Cold start: listen for rattles in the first 30 seconds", "Check for warning lights on the dash", "AC and heat both work", "Smooth acceleration with no jerking", "Brakes stop straight without grinding", "Tire tread and even wear", "Look under the car for leaks", "Check panel gaps and paint color match"],
+  costs: { mpg: "30 city / 39 hwy", fuel_per_year: 1250, maintenance_per_year: 700, upcoming: [{ item: "Transmission fluid service", cost: "$150–300", when: "If not done in 30k miles" }, { item: "Brakes and rotors", cost: "$300–500", when: "Check on inspection" }] },
+  missing_info: ["VIN", "Service history", "Number of keys"],
+}), true);
+showRecent();
+
+// ---------- connect to Claude ----------
+(async () => {
+  const c = window.claude;
+  if (!c || !c.use) { say("Open this page in claude.ai to check a car. The example shows what you'll get."); return; }
+  const s = await c.use("sample");
+  if (!s) { say("Claude isn't available in this view. Open the page in claude.ai.", true); return; }
+  const lim = await s.limits().catch(() => null);
+  imgMax = lim && lim.images ? lim.images.maxCount : 0;
+  if (!imgMax) { $("#shots").closest("label").hidden = true; $("#shots-hint").textContent = ""; }
+  else { $("#shots-hint").textContent = `Up to ${imgMax}. The listing page, the price, the car itself`; if (lim.images.mediaTypes) $("#shots").accept = lim.images.mediaTypes.join(","); }
+  sample = s; $("#chat").hidden = false; $("#chat-send").disabled = false; ready();
+})();
+}
+</script>
