@@ -184,7 +184,7 @@ function upcoming(fromMs, days) {
 
 // ---------- sizing ----------
 const acct = () => Math.max(0, num($("#acct").value) ?? 10000), mult = () => Math.max(0, num($("#mult").value) ?? 1), comm = () => Math.max(0, num($("#comm").value) ?? 3.5);
-function lotsFor(key, priceGuess) {
+function lotsFor(key, priceGuess) { // priceGuess: EUR/USD rate, to turn dollars into euros
   const tr = TRADES[key], notional = acct() * sizePct(tr, mult()) / 100;
   const units = tr.pair === "USD/JPY" ? notional : notional / (priceGuess || 1.08);
   return units / 100000;
@@ -224,6 +224,8 @@ function drawSched() {
       h("td", {}, x.hol ? h("span", { class: "tag", style: "color:var(--warn)", text: "JP holiday" }) : null)))));
 }
 
+// Trades recorded by the scheduled tasks carry no lot size: they follow your current account and multiplier.
+function withLots(t) { if (num(t.lots) == null && TRADES[t.trade]) t.lots = +lotsFor(t.trade, t.entry || undefined).toFixed(2); return t; }
 // ---------- profit and loss ----------
 function pnl(t) { // dollars, after spread and commission
   const tr = TRADES[t.trade]; if (!tr || t.entry == null || t.exit == null) return null;
@@ -320,7 +322,7 @@ $("#save").addEventListener("click", async () => {
   if (t.stopped && t.exit == null) { const tr = TRADES[t.trade]; t.exit = +(t.entry * (1 - tr.side * tr.stop / 100)).toFixed(t.trade === "euro_short" ? 5 : 3); }
   try { await saveTrade(t); say("Saved."); ["#t-in", "#t-out"].forEach((s) => { $(s).value = ""; }); $("#t-stop").checked = false; } catch (e) { say("Couldn't save. Try again."); }
 });
-["#acct", "#mult", "#comm"].forEach((s) => $(s).addEventListener("input", () => { prefill(); drawAll(); }));
+["#acct", "#mult", "#comm"].forEach((s) => $(s).addEventListener("input", () => { prefill(); trades.forEach((t) => { if (t.sized === "auto") t.lots = null; withLots(t); }); drawAll(); }));
 $("#skiphol").addEventListener("change", drawAll);
 
 // ---------- automatic recording while the page is open ----------
@@ -355,10 +357,11 @@ $("#store-note").textContent = "Saved in this browser only";
   mcp = m;
   const uid = u ? await u.id().catch(() => null) : null;
   if (!d || !uid) return;
-  db = d; coll = db.collection(`data/users/${uid}/trades`);
+  db = d;
+  try { coll = db.collection(`data/users/${uid}/fix/trades`); } catch (e) { coll = null; return; }
   $("#store-note").textContent = "Saved to your account";
   const local = lsLoad();
-  unsub = coll.onSnapshot((snap) => { trades = snap.docs.map((x) => ({ id: x.id, ...x.data() })); drawAll(); },
+  unsub = coll.onSnapshot((snap) => { trades = snap.docs.map((x) => { const t = { id: x.id, ...x.data() }; if (num(t.lots) == null) t.sized = "auto"; return withLots(t); }); drawAll(); },
     () => { coll = null; trades = lsLoad(); $("#store-note").textContent = "Couldn't reach your saved log; saving in this browser for now"; drawAll(); });
   if (local.length) { for (const t of local) await saveTrade(t).catch(() => {}); try { localStorage.removeItem(LS); } catch (e) {} }
 })();
