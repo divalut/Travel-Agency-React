@@ -1,0 +1,366 @@
+<title>Tokyo Fix Paper Trader</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
+<style>
+/* VOICE work: a money tool, calm and exact
+   IDEA a dealing-desk blotter: the next ticket on top, the trade log as a ruled ledger
+   PICTURE the next trade as a large ticket with its countdown, then the paper equity curve
+   COLOUR white, ink #10131a, carmine #c1121f (shorts, losses), prussian #0b4f8a (buys, gains); night #0f1217
+   TYPE Literata 700 display + Literata text, tabular figures
+   LAYOUT laptop: ticket + sizing side by side, schedule and log below; phone: ticket, sizing, schedule, log */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--muted:light-dark(#5a6170,#9aa3b2);--line:light-dark(#dde1e8,#262c36);
+--sunk:light-dark(#f4f6f9,#171b22);--red:light-dark(#c1121f,#ff6b72);--blue:light-dark(#0b4f8a,#6aa8ea);--warn:light-dark(#8a5a00,#f0b84a);--warn-bg:light-dark(#fff4dc,#2e2410)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Literata",Georgia,serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:grid;gap:22px}
+h1,h2{font-weight:700;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}h1{font-size:clamp(32px,5vw,44px)}h2{font-size:21px}
+p{margin:0}.muted{color:var(--muted)}.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.top{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:22px;align-items:start}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}}
+.ticket{border:2px solid var(--ink);border-radius:6px;padding:18px;display:grid;gap:12px}
+.ticket .big{font-size:clamp(40px,7vw,64px);font-weight:700;line-height:1;letter-spacing:-.03em}
+.side-buy{color:var(--blue)}.side-sell{color:var(--red)}
+.panel{border:1px solid var(--line);border-radius:6px;padding:16px;display:grid;gap:12px;align-content:start}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px 16px}
+.grid3 div{display:grid;gap:1px}.grid3 span{font-size:13px;color:var(--muted)}.grid3 b{font-size:18px;font-weight:600}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+input,select{font:inherit;font-size:16px;padding:9px 10px;border-radius:6px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);width:100%}
+input[type=checkbox]{width:18px;height:18px;padding:0}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button{font:inherit;font-weight:600;border-radius:6px;padding:10px 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.warn{background:var(--warn-bg);color:var(--ink);border-left:3px solid var(--warn);padding:8px 10px;font-size:14px;border-radius:4px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted);font-weight:600;border-top:0}
+td.r,th.r{text-align:right}
+.tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.fig{position:relative;height:220px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer}.chk input{flex:none;margin-top:3px}
+.pos{color:var(--blue)}.negv{color:var(--red)}
+details summary{cursor:pointer;font-weight:600}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <div style="display:grid;gap:6px">
+    <h1>Tokyo Fix Paper Trader</h1>
+    <p class="muted" style="max-width:66ch">Paper-trade the three clock trades from the AI contest: buy USD/JPY before the 9:55 Tokyo fixing on settlement days, short it after, and short EUR/USD from 9:00 to 13:00 London. No real money, just a record of what would have happened.</p>
+  </div>
+
+  <div class="top">
+    <section class="ticket" id="next" aria-live="polite"></section>
+    <section class="panel">
+      <h2>Your size</h2>
+      <div class="grid3">
+        <label class="f" for="acct">Paper account ($)<input id="acct" type="number" inputmode="decimal" value="10000"></label>
+        <label class="f" for="mult">Size multiplier<input id="mult" type="number" step="0.1" inputmode="decimal" value="1"></label>
+        <label class="f" for="comm">Commission per lot ($)<input id="comm" type="number" step="0.5" inputmode="decimal" value="3.5"></label>
+      </div>
+      <p class="muted" style="font-size:14px">The contest used a multiplier of 2.26. At 1.0 the original code's training drawdown was about 16%; at 2.26 it was 34%.</p>
+      <div class="scroll"><table id="sizes"></table></div>
+      <label class="chk" for="skiphol"><input type="checkbox" id="skiphol"><span>Skip Japanese bank holidays (the original code doesn't)</span></label>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Coming up, in your time zone</h2>
+    <div class="scroll"><table id="sched"></table></div>
+  </section>
+
+  <section class="panel" id="logp">
+    <div class="row" style="justify-content:space-between;align-items:center"><h2>Log a paper trade</h2><span class="muted" id="store-note" style="font-size:14px"></span></div>
+    <form id="form" class="grid3" autocomplete="off">
+      <label class="f" for="t-trade">Trade<select id="t-trade"><option value="yen_buy">Yen buy (9:30–9:55 Tokyo)</option><option value="yen_short">Yen short (9:55–10:30 Tokyo)</option><option value="euro_short">Euro short (9:00–13:00 London)</option></select></label>
+      <label class="f" for="t-date">Trade date<input id="t-date" type="date"></label>
+      <label class="f" for="t-lots">Lots<input id="t-lots" type="number" step="0.01" inputmode="decimal"></label>
+      <label class="f" for="t-in">Entry price<input id="t-in" type="number" step="any" inputmode="decimal" placeholder="e.g. 156.42"></label>
+      <label class="f" for="t-out">Exit price<input id="t-out" type="number" step="any" inputmode="decimal" placeholder="leave empty if open"></label>
+      <label class="chk" for="t-stop" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="t-stop"><span>Stopped out</span></label>
+    </form>
+    <div class="row">
+      <button type="button" id="rate-in">Use live rate for entry</button>
+      <button type="button" id="rate-out">Use live rate for exit</button>
+      <button type="button" class="main" id="save">Save trade</button>
+      <span class="muted" id="msg" style="font-size:14px"></span>
+    </div>
+    <label class="chk" for="auto"><input type="checkbox" id="auto"><span>Record automatically while this page is open (grabs the live rate at each entry and exit time)</span></label>
+    <p class="muted" style="font-size:14px">Live rates come from your Alpha Vantage connector (free keys allow 25 a day). They can't see the lows and highs in between, so tick "Stopped out" yourself if the price hit the stop.</p>
+  </section>
+
+  <div class="two">
+    <section class="panel"><h2 id="stats-h">Results</h2><div class="grid3" id="stats"></div><div class="fig" id="fig"></div></section>
+    <section class="panel"><h2>Safety switch</h2><div id="switch"></div>
+      <p class="muted" style="font-size:14px">The original rule turns a trade off when its last 140 paper results (500 for the euro short) add up to a loss. Until a trade has that many, it stays on.</p></section>
+  </div>
+
+  <section class="panel"><h2>Trade log</h2><div class="scroll"><table id="log"></table></div></section>
+
+  <footer class="muted" style="font-size:14px">Paper trading only. Costs assume a 0.1-pip spread and your commission per lot, like the contest. Real fills at the Tokyo fixing can be worse. The edge is public and can fade; that's what the safety switch is for.</footer>
+</div></div>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const svg = tag.startsWith("svg:"); const el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "text") el.textContent = v; else el.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  return el;
+}
+const num = (v) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/,/g, "")); return isFinite(n) ? n : null; };
+const usd = (n, d = 0) => (n == null ? "—" : (n < 0 ? "−$" : "$") + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }));
+const signed = (n) => (n == null ? "—" : (n >= 0 ? "+" : "−") + "$" + Math.abs(n).toFixed(2));
+
+// ---------- the strategy, as in the contest code ----------
+const TRADES = {
+  yen_buy: { name: "Yen buy", pair: "USD/JPY", side: 1, city: "Tokyo", entry: [9, 30], exit: [9, 55], w: 1.0, sd: 8.28, settle: true, stop: 0.5, switchN: 140 },
+  yen_short: { name: "Yen short", pair: "USD/JPY", side: -1, city: "Tokyo", entry: [9, 55], exit: [10, 30], w: 0.5, sd: 9.89, settle: true, stop: 0.5, switchN: 140 },
+  euro_short: { name: "Euro short", pair: "EUR/USD", side: -1, city: "London", entry: [9, 0], exit: [13, 0], w: 1.0, sd: 21.98, settle: false, stop: 1.0, switchN: 500 },
+};
+const SPREAD = { "USD/JPY": 0.001, "EUR/USD": 0.00001 };
+const SETTLE = [5, 10, 15, 20, 25, 30];
+// size in % of account = weight x 629 x multiplier x 10 / daily move
+const sizePct = (t, mult) => t.w * 629 * mult * 10 / t.sd;
+
+// ---------- clocks ----------
+const londonOffset = (ms) => { // minutes London is ahead of UTC at this moment
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - Math.floor(ms / 60000) * 60000) / 60000);
+};
+function utcFor(city, y, m, d, [hh, mm]) { // a local wall time in Tokyo or London -> UTC ms
+  const wall = Date.UTC(y, m, d, hh, mm);
+  if (city === "Tokyo") return wall - 9 * 3600000;
+  let guess = wall - londonOffset(wall) * 60000; return wall - londonOffset(guess) * 60000;
+}
+const ymd = (y, m, d) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const dow = (y, m, d) => new Date(Date.UTC(y, m, d)).getUTCDay(); // 0 Sun
+
+// ---------- Japanese bank holidays (rules + known equinox dates) ----------
+const EQUINOX = { 2026: ["03-20", "09-23"], 2027: ["03-21", "09-23"], 2028: ["03-20", "09-22"], 2029: ["03-20", "09-23"] };
+const holCache = {};
+function jpHolidays(y) {
+  if (holCache[y]) return holCache[y];
+  const s = new Set(["01-01", "01-02", "01-03", "02-11", "02-23", "04-29", "05-03", "05-04", "05-05", "08-11", "11-03", "11-23", "12-31"].map((x) => `${y}-${x}`));
+  const nthMon = (m, n) => { let c = 0; for (let d = 1; d <= 31; d++) { if (dow(y, m, d) === 1 && ++c === n) return ymd(y, m, d); } };
+  [nthMon(0, 2), nthMon(6, 3), nthMon(8, 3), nthMon(9, 2)].forEach((x) => s.add(x));
+  (EQUINOX[y] || ["03-20", "09-23"]).forEach((x) => s.add(`${y}-${x}`));
+  for (let d = 2; d <= 30; d++) { const a = ymd(y, 8, d - 1), b = ymd(y, 8, d), c = ymd(y, 8, d + 1); if (s.has(a) && s.has(c) && !s.has(b) && dow(y, 8, d) !== 0) s.add(b); } // sandwiched day in September
+  for (const x of [...s]) { const [yy, mo, dd] = x.split("-").map(Number); if (dow(yy, mo - 1, dd) === 0) { let t = new Date(Date.UTC(yy, mo - 1, dd + 1)); while (s.has(t.toISOString().slice(0, 10))) t = new Date(t.getTime() + 86400000); s.add(t.toISOString().slice(0, 10)); } }
+  return (holCache[y] = s);
+}
+const isJpHoliday = (y, m, d) => jpHolidays(y).has(ymd(y, m, d));
+
+function isSettlement(y, m, d) {
+  const wd = dow(y, m, d); if (wd === 0 || wd === 6) return false;
+  if (SETTLE.includes(d)) return true;
+  if (wd === 5) { for (const k of [1, 2]) { const t = new Date(Date.UTC(y, m, d + k)); if (SETTLE.includes(t.getUTCDate())) return true; } }
+  return false;
+}
+
+// Every trade window from `fromMs` for the next `days` days, in time order
+function upcoming(fromMs, days) {
+  const out = [], skip = $("#skiphol").checked;
+  const start = new Date(fromMs - 86400000);
+  for (let i = 0; i < days + 2; i++) {
+    const t = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + i));
+    const y = t.getUTCFullYear(), m = t.getUTCMonth(), d = t.getUTCDate(), wd = t.getUTCDay();
+    if (wd === 0 || wd === 6) continue;
+    for (const [key, tr] of Object.entries(TRADES)) {
+      if (tr.settle && !isSettlement(y, m, d)) continue;
+      const hol = tr.city === "Tokyo" && isJpHoliday(y, m, d);
+      if (hol && skip) continue;
+      const a = utcFor(tr.city, y, m, d, tr.entry), b = utcFor(tr.city, y, m, d, tr.exit);
+      if (b < fromMs) continue;
+      out.push({ key, tr, date: ymd(y, m, d), a, b, hol });
+    }
+  }
+  return out.sort((x, y) => x.a - y.a);
+}
+
+// ---------- sizing ----------
+const acct = () => Math.max(0, num($("#acct").value) ?? 10000), mult = () => Math.max(0, num($("#mult").value) ?? 1), comm = () => Math.max(0, num($("#comm").value) ?? 3.5);
+function lotsFor(key, priceGuess) {
+  const tr = TRADES[key], notional = acct() * sizePct(tr, mult()) / 100;
+  const units = tr.pair === "USD/JPY" ? notional : notional / (priceGuess || 1.08);
+  return units / 100000;
+}
+function drawSizes() {
+  $("#sizes").replaceChildren(h("thead", {}, h("tr", {}, ["Trade", "Lots", "Exposure", "Loss if stopped"].map((x, i) => h("th", { class: i ? "r" : "", text: x })))),
+    h("tbody", {}, Object.entries(TRADES).map(([k, t]) => { const pct = sizePct(t, mult()), notional = acct() * pct / 100, loss = notional * t.stop / 100;
+      return h("tr", {}, h("td", { text: t.name }), h("td", { class: "r n", text: lotsFor(k).toFixed(2) }), h("td", { class: "r n", text: `${(pct / 100).toFixed(1)}x` }), h("td", { class: "r n negv", text: usd(loss) })); })));
+}
+
+// ---------- the next-trade ticket and schedule ----------
+const fmtLocal = (ms, opts) => new Date(ms).toLocaleString([], opts || { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const dur = (ms) => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60;
+  return d ? `${d}d ${hh}h ${mm}m` : hh ? `${hh}h ${mm}m ${String(ss).padStart(2, "0")}s` : `${mm}m ${String(ss).padStart(2, "0")}s`; };
+function drawNext() {
+  const now = Date.now(), list = upcoming(now, 20), nx = list[0];
+  if (!nx) { $("#next").replaceChildren(h("p", { text: "No trades in the next few weeks." })); return; }
+  const live = now >= nx.a, tr = nx.tr, buy = tr.side > 0;
+  $("#next").replaceChildren(...[
+    h("span", { class: "muted", text: live ? "Open now" : "Next trade" }),
+    h("div", { class: `big ${buy ? "side-buy" : "side-sell"}`, text: `${buy ? "Buy" : "Sell"} ${tr.pair}` }),
+    h("p", { style: "font-size:19px" }, `${live ? "Closes in " : "Opens in "}`, h("b", { class: "n", text: dur((live ? nx.b : nx.a) - now) })),
+    h("div", { class: "grid3" },
+      h("div", {}, h("span", { text: "Open (your time)" }), h("b", { text: fmtLocal(nx.a) })),
+      h("div", {}, h("span", { text: "Close (your time)" }), h("b", { class: "n", text: fmtLocal(nx.b, { hour: "numeric", minute: "2-digit" }) })),
+      h("div", {}, h("span", { text: "Size" }), h("b", { class: "n", text: `${lotsFor(nx.key).toFixed(2)} lots` })),
+      h("div", {}, h("span", { text: "Stop" }), h("b", { class: "n", text: `${tr.stop}% ${buy ? "below" : "above"} entry` }))),
+    h("p", { class: "muted", style: "font-size:14px", text: `${tr.name}: ${tr.entry.map((x) => String(x).padStart(2, "0")).join(":")}–${tr.exit.map((x) => String(x).padStart(2, "0")).join(":")} ${tr.city} time on ${nx.date}.` }),
+    nx.hol ? h("p", { class: "warn", text: "This is a Japanese bank holiday. There's usually no fixing flow, so the original edge may not apply today." }) : null].filter(Boolean));
+}
+function drawSched() {
+  const list = upcoming(Date.now(), 14).slice(0, 14);
+  $("#sched").replaceChildren(h("thead", {}, h("tr", {}, ["When (your time)", "Trade", "Size", ""].map((x) => h("th", { text: x })))),
+    h("tbody", {}, list.map((x) => h("tr", {}, h("td", { text: `${fmtLocal(x.a, { weekday: "short", month: "short", day: "numeric" })}, ${fmtLocal(x.a, { hour: "numeric", minute: "2-digit" })}–${fmtLocal(x.b, { hour: "numeric", minute: "2-digit" })}` }),
+      h("td", { style: "white-space:nowrap" }, h("span", { class: x.tr.side > 0 ? "side-buy" : "side-sell", text: `${x.tr.side > 0 ? "Buy" : "Sell"} ${x.tr.pair}` })),
+      h("td", { class: "n", text: `${lotsFor(x.key).toFixed(2)} lots` }),
+      h("td", {}, x.hol ? h("span", { class: "tag", style: "color:var(--warn)", text: "JP holiday" }) : null)))));
+}
+
+// ---------- profit and loss ----------
+function pnl(t) { // dollars, after spread and commission
+  const tr = TRADES[t.trade]; if (!tr || t.entry == null || t.exit == null) return null;
+  const units = t.lots * 100000;
+  const gross = tr.pair === "USD/JPY" ? tr.side * (t.exit - t.entry) * units / t.exit : tr.side * (t.exit - t.entry) * units;
+  const spread = tr.pair === "USD/JPY" ? SPREAD[tr.pair] * units / t.exit : SPREAD[tr.pair] * units;
+  return gross - spread - comm() * t.lots;
+}
+
+// ---------- storage: the db capability, private to you; this browser as a fallback ----------
+let db = null, coll = null, trades = [], unsub = null;
+const LS = "fix-paper-trades";
+function lsLoad() { try { return JSON.parse(localStorage.getItem(LS) || "[]"); } catch (e) { return []; } }
+function lsSave() { try { localStorage.setItem(LS, JSON.stringify(trades)); } catch (e) {} }
+async function saveTrade(t) {
+  if (coll) { const ref = t.id ? coll.doc(t.id) : coll.doc(); const body = { ...t }; delete body.id; await ref.set(body); return; }
+  if (!t.id) t.id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  trades = trades.filter((x) => x.id !== t.id).concat([t]); lsSave(); drawAll();
+}
+async function deleteTrade(id) { if (coll) await coll.doc(id).delete(); else { trades = trades.filter((x) => x.id !== id); lsSave(); drawAll(); } }
+
+// ---------- log + stats ----------
+function drawLog() {
+  const rows = trades.slice().sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.created || 0) - (a.created || 0));
+  if (!rows.length) { $("#log").replaceChildren(h("tbody", {}, h("tr", {}, h("td", { class: "muted", text: "No paper trades yet. Log one above, or turn on automatic recording before the next trade." })))); return; }
+  $("#log").replaceChildren(h("thead", {}, h("tr", {}, ["Date", "Trade", "Lots", "Entry", "Exit", "Result", ""].map((x, i) => h("th", { class: i >= 2 && i <= 5 ? "r" : "", text: x })))),
+    h("tbody", {}, rows.map((t) => { const p = pnl(t), del = h("button", { type: "button", style: "padding:4px 8px;font-size:13px", text: "Delete" });
+      del.addEventListener("click", () => { if (del.dataset.sure) deleteTrade(t.id).catch(() => {}); else { del.dataset.sure = "1"; del.textContent = "Sure?"; } });
+      return h("tr", {}, h("td", { class: "n", text: t.date || "—" }), h("td", {}, TRADES[t.trade] ? TRADES[t.trade].name : t.trade, t.stopped ? h("span", { class: "tag", style: "margin-left:6px;color:var(--red)", text: "stopped" }) : null, t.auto ? h("span", { class: "tag", style: "margin-left:6px", text: "auto" }) : null),
+        h("td", { class: "r n", text: (+t.lots).toFixed(2) }), h("td", { class: "r n", text: t.entry ?? "—" }), h("td", { class: "r n", text: t.exit ?? "open" }),
+        h("td", { class: `r n ${p == null ? "" : p >= 0 ? "pos" : "negv"}`, text: p == null ? "open" : signed(p) }), h("td", {}, del)); })));
+}
+function drawStats() {
+  const done = trades.filter((t) => pnl(t) != null).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.created || 0) - (b.created || 0));
+  const ps = done.map(pnl), total = ps.reduce((a, b) => a + b, 0), wins = ps.filter((x) => x > 0).length;
+  let peak = 0, eq = 0, dd = 0; const curve = [0]; for (const p of ps) { eq += p; curve.push(eq); peak = Math.max(peak, eq); dd = Math.min(dd, eq - peak); }
+  $("#stats").replaceChildren(
+    h("div", {}, h("span", { text: "Total" }), h("b", { class: `n ${total >= 0 ? "pos" : "negv"}`, text: done.length ? signed(total) : "—" })),
+    h("div", {}, h("span", { text: "Trades" }), h("b", { class: "n", text: String(done.length) })),
+    h("div", {}, h("span", { text: "Win rate" }), h("b", { class: "n", text: done.length ? `${Math.round(wins / done.length * 100)}%` : "—" })),
+    h("div", {}, h("span", { text: "Worst drop" }), h("b", { class: "n negv", text: done.length ? usd(dd, 2) : "—" })));
+  $("#stats-h").textContent = done.length ? `Results: ${(total / acct() * 100).toFixed(1)}% of the paper account` : "Results";
+  drawCurve(curve);
+  $("#switch").replaceChildren(h("table", {}, h("tbody", {}, Object.entries(TRADES).map(([k, tr]) => {
+    const r = done.filter((t) => t.trade === k).map(pnl), last = r.slice(-tr.switchN), sum = last.reduce((a, b) => a + b, 0), enough = r.length >= tr.switchN, on = !enough || sum > 0;
+    return h("tr", {}, h("td", { text: tr.name }), h("td", {}, h("span", { class: "tag", style: `color:var(${on ? "--blue" : "--red"})`, text: on ? "On" : "Off" })),
+      h("td", { class: "muted", style: "font-size:14px", text: enough ? `last ${tr.switchN}: ${signed(sum)}` : `${r.length}/${tr.switchN} logged · ${r.length ? signed(sum) : "no results yet"}` })); }))));
+}
+let curveData = [0];
+const fig = $("#fig"); const svg = h("svg:svg", { role: "img", "aria-label": "Paper account equity over trades" }); fig.append(svg);
+function drawCurve(c) { curveData = c; paintCurve(); }
+function paintCurve() {
+  const W = fig.clientWidth, H = fig.clientHeight, L = 8, R = 62, T = 12, B = 22, c = curveData; svg.replaceChildren();
+  if (c.length < 2) { svg.append(h("svg:text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "var(--muted)", "font-size": 14, text: "Your equity curve appears after the first closed trade" })); return; }
+  const lo = Math.min(0, ...c), hi = Math.max(0, ...c), span = hi - lo || 1;
+  const x = (i) => L + (W - L - R) * i / (c.length - 1), y = (v) => T + (H - T - B) * (1 - (v - lo) / span);
+  for (const v of [lo, 0, hi]) { svg.append(h("svg:line", { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: "var(--line)" })); svg.append(h("svg:text", { x: W - R + 6, y: y(v) + 4, fill: "var(--muted)", "font-size": 13, text: signed(v) })); }
+  const d = c.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  svg.append(h("svg:path", { d: `${d} L${x(c.length - 1)},${y(0)} L${x(0)},${y(0)} Z`, fill: "var(--blue)", "fill-opacity": .12 }));
+  svg.append(h("svg:path", { d, fill: "none", stroke: c[c.length - 1] >= 0 ? "var(--blue)" : "var(--red)", "stroke-width": 2.2, "stroke-linejoin": "round" }));
+  svg.append(h("svg:text", { x: L, y: H - 6, fill: "var(--muted)", "font-size": 13, text: `${c.length - 1} trades` }));
+}
+const ro = new ResizeObserver(paintCurve); ro.observe(fig);
+function drawAll() { drawSizes(); drawNext(); drawSched(); drawLog(); drawStats(); }
+
+// ---------- live rates (Alpha Vantage) ----------
+let mcp = null;
+async function liveRate(pair) {
+  if (!mcp) throw new Error("Live rates need the Alpha Vantage connector in claude.ai");
+  const [from, to] = pair.split("/");
+  const res = await mcp.callTool("Alpha Vantage MCP Server", "CURRENCY_EXCHANGE_RATE", { from_currency: from, to_currency: to, datatype: "json" }, { cache: false });
+  const p = res && res.payload, q = p && p["Realtime Currency Exchange Rate"];
+  const bid = q && num(q["8. Bid Price"]), ask = q && num(q["9. Ask Price"]), mid = q && num(q["5. Exchange Rate"]);
+  if (!mid) throw new Error(p && p.error ? String(p.error.message || "Alpha Vantage refused the request").slice(0, 120) : "No rate returned");
+  return bid && ask ? +((bid + ask) / 2).toFixed(pair === "USD/JPY" ? 3 : 5) : mid;
+}
+const say = (t) => { $("#msg").textContent = t || ""; };
+const mcpErr = (e) => ({ server_not_connected: "Alpha Vantage isn't connected (claude.ai Settings → Connectors).", needs_reauth: "Reconnect Alpha Vantage in claude.ai Settings → Connectors.", not_in_manifest: "Alpha Vantage wasn't allowed for this page.", approval_required: "Alpha Vantage needs your approval." }[e && e.code] || (e && e.message) || "Couldn't get a live rate.");
+for (const [btn, field] of [["#rate-in", "#t-in"], ["#rate-out", "#t-out"]]) {
+  $(btn).addEventListener("click", async () => { const b = $(btn); b.disabled = true; say("Getting the live rate…");
+    try { $(field).value = await liveRate(TRADES[$("#t-trade").value].pair); say(""); } catch (e) { say(mcpErr(e)); } finally { b.disabled = false; } });
+}
+
+// ---------- the form ----------
+function prefill() {
+  const k = $("#t-trade").value, nx = upcoming(Date.now() - 6 * 3600000, 3).find((x) => x.key === k);
+  if (nx && !$("#t-date").value) $("#t-date").value = nx.date;
+  $("#t-lots").value = lotsFor(k).toFixed(2);
+}
+$("#t-trade").addEventListener("change", () => { $("#t-date").value = ""; prefill(); });
+$("#save").addEventListener("click", async () => {
+  const t = { trade: $("#t-trade").value, date: $("#t-date").value, lots: num($("#t-lots").value), entry: num($("#t-in").value), exit: num($("#t-out").value), stopped: $("#t-stop").checked, created: Date.now() };
+  if (!t.date || !t.lots || t.entry == null) { say("Add a date, lots and an entry price."); return; }
+  if (t.stopped && t.exit == null) { const tr = TRADES[t.trade]; t.exit = +(t.entry * (1 - tr.side * tr.stop / 100)).toFixed(t.trade === "euro_short" ? 5 : 3); }
+  try { await saveTrade(t); say("Saved."); ["#t-in", "#t-out"].forEach((s) => { $(s).value = ""; }); $("#t-stop").checked = false; } catch (e) { say("Couldn't save. Try again."); }
+});
+["#acct", "#mult", "#comm"].forEach((s) => $(s).addEventListener("input", () => { prefill(); drawAll(); }));
+$("#skiphol").addEventListener("change", drawAll);
+
+// ---------- automatic recording while the page is open ----------
+const autoDone = new Set();
+async function autoTick() {
+  if (!$("#auto").checked || !mcp) return;
+  const now = Date.now();
+  for (const x of upcoming(now - 15 * 60000, 2)) {
+    const id = `auto-${x.key}-${x.date}`;
+    if (now >= x.a && now < x.a + 3 * 60000 && !autoDone.has(id + ":in") && !trades.some((t) => t.id === id)) {
+      autoDone.add(id + ":in");
+      try { await saveTrade({ id, trade: x.key, date: x.date, lots: +lotsFor(x.key).toFixed(2), entry: await liveRate(x.tr.pair), exit: null, stopped: false, auto: true, created: now }); say(`Recorded ${x.tr.name} entry.`); } catch (e) { say(mcpErr(e)); }
+    }
+    const open = trades.find((t) => t.id === id && t.exit == null);
+    if (open && now >= x.b && now < x.b + 5 * 60000 && !autoDone.has(id + ":out")) {
+      autoDone.add(id + ":out");
+      try { await saveTrade({ ...open, exit: await liveRate(x.tr.pair) }); say(`Recorded ${x.tr.name} exit.`); } catch (e) { say(mcpErr(e)); }
+    }
+  }
+}
+try { $("#auto").checked = localStorage.getItem("fix-auto") === "1"; } catch (e) {}
+$("#auto").addEventListener("change", () => { try { localStorage.setItem("fix-auto", $("#auto").checked ? "1" : "0"); } catch (e) {} });
+setInterval(() => { if (!document.hidden) { drawNext(); autoTick(); } }, 1000);
+setInterval(() => { if (!document.hidden) drawSched(); }, 60000);
+
+// ---------- start ----------
+trades = lsLoad(); prefill(); drawAll();
+$("#store-note").textContent = "Saved in this browser only";
+(async () => {
+  const c = window.claude; if (!c || !c.use) return;
+  const [d, u, m] = await Promise.all([c.use("db"), c.use("user"), c.use("mcp")]);
+  mcp = m;
+  const uid = u ? await u.id().catch(() => null) : null;
+  if (!d || !uid) return;
+  db = d; coll = db.collection(`data/users/${uid}/trades`);
+  $("#store-note").textContent = "Saved to your account";
+  const local = lsLoad();
+  unsub = coll.onSnapshot((snap) => { trades = snap.docs.map((x) => ({ id: x.id, ...x.data() })); drawAll(); },
+    () => { coll = null; trades = lsLoad(); $("#store-note").textContent = "Couldn't reach your saved log; saving in this browser for now"; drawAll(); });
+  if (local.length) { for (const t of local) await saveTrade(t).catch(() => {}); try { localStorage.removeItem(LS); } catch (e) {} }
+})();
+}
+</script>
